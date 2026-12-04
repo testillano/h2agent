@@ -147,6 +147,8 @@ Load of a set of schemas through an array object is allowed. So, instead of laun
 
 A schema set fails with the first failed item, giving a 'pluralized' version of the single load failed response message.
 
+String `format` keywords: `date-time`, `date`, `time`, `email`, `hostname`, `ipv4`, `ipv6` and `regex` are checked (a value out of the format fails the validation). Any other format (for example the OpenAPI `int64`, `byte` or `uuid`) is an annotation and is not checked.
+
 ### Vault
 
 Vault (`POST /admin/v2/vault`) can be created dynamically from provisions execution (to be used there in later transformations steps or from any other different provision, due to the global scope), but they also can be loaded through this *REST API* operation. This operation is mainly focused on the use of vaults as constants for the whole execution (although they could be updated or reset from provisions).

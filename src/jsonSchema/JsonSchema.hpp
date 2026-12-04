@@ -53,9 +53,24 @@ class JsonSchema
     bool available_{};
 
     nlohmann::json json_{};
-    nlohmann::json_schema::json_validator validator_{};
+    nlohmann::json_schema::json_validator validator_{nullptr, formatCheck};
 
 public:
+    /**
+    * String format checker used by the validator.
+    *
+    * Without a checker the validator rejects any document holding a string with
+    * a "format" keyword. The formats known by the library (date-time, date, time,
+    * email, hostname, ipv4, ipv6, regex) are checked, and any other one (OpenAPI
+    * int64, byte, uuid...) is accepted as an annotation, as draft-07 does by default.
+    *
+    * @param format Format keyword value
+    * @param value String value to check
+    *
+    * @throw std::invalid_argument when the value does not fit a known format
+    */
+    static void formatCheck(const std::string &format, const std::string &value);
+
     /**
     * Default constructor
     */

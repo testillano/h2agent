@@ -34,6 +34,7 @@ SOFTWARE.
 */
 
 #include <iostream>
+#include <stdexcept>
 #include <string>
 
 // Project
@@ -48,6 +49,20 @@ namespace h2agent
 namespace jsonschema
 {
 
+void JsonSchema::formatCheck(const std::string &format, const std::string &value)
+{
+    try
+    {
+        nlohmann::json_schema::default_string_format_check(format, value);
+    }
+    catch (const std::invalid_argument&) // value out of a known format (derives from logic_error)
+    {
+        throw;
+    }
+    catch (const std::logic_error&) // format unknown to the library: annotation only
+    {
+    }
+}
 
 bool JsonSchema::setJson(const nlohmann::json& j)
 {

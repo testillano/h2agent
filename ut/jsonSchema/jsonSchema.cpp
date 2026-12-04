@@ -105,3 +105,51 @@ TEST_F(jsonSchema_test, CheckSchemaClientProvision)
     EXPECT_EQ(error, "xxxxxxxxx");
 }
 */
+
+// String formats: known ones are checked, unknown ones (OpenAPI) are annotations
+const nlohmann::json FormatsSchema = R"({
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "properties": {
+    "when": {"type": "string", "format": "date-time"},
+    "where": {"type": "string", "format": "ipv4"},
+    "id": {"type": "string", "format": "uuid"},
+    "blob": {"type": "string", "format": "byte"},
+    "count": {"type": "integer", "format": "int64"}
+  }
+})"_json;
+
+TEST_F(jsonSchema_test, FormatKnownValid)
+{
+    EXPECT_TRUE(jsonSchema_test::json_schema_.setJson(FormatsSchema));
+    std::string error{};
+    EXPECT_TRUE(jsonSchema_test::json_schema_.validate(R"({"when": "2026-11-28T21:10:53+00:00", "where": "10.0.0.1"})"_json, error));
+    EXPECT_TRUE(error.empty());
+}
+
+TEST_F(jsonSchema_test, FormatKnownInvalid)
+{
+    EXPECT_TRUE(jsonSchema_test::json_schema_.setJson(FormatsSchema));
+    std::string error{};
+    EXPECT_FALSE(jsonSchema_test::json_schema_.validate(R"({"when": "tomorrow"})"_json, error));
+    EXPECT_FALSE(error.empty());
+    error.clear();
+    EXPECT_FALSE(jsonSchema_test::json_schema_.validate(R"({"where": "10.0.0.300"})"_json, error));
+    EXPECT_FALSE(error.empty());
+}
+
+TEST_F(jsonSchema_test, FormatUnknownIsAnnotation)
+{
+    EXPECT_TRUE(jsonSchema_test::json_schema_.setJson(FormatsSchema));
+    std::string error{};
+    EXPECT_TRUE(jsonSchema_test::json_schema_.validate(R"({"id": "not-a-uuid", "blob": "@@@", "count": 7})"_json, error));
+    EXPECT_TRUE(error.empty());
+}
+
+TEST(jsonSchemaFormatCheck, Direct)
+{
+    EXPECT_NO_THROW(h2agent::jsonschema::JsonSchema::formatCheck("date-time", "2026-11-29T23:59:58+00:00"));
+    EXPECT_THROW(h2agent::jsonschema::JsonSchema::formatCheck("date-time", "2026-13-29"), std::invalid_argument);
+    EXPECT_NO_THROW(h2agent::jsonschema::JsonSchema::formatCheck("uuid", "anything"));
+    EXPECT_NO_THROW(h2agent::jsonschema::JsonSchema::formatCheck("", ""));
+}
