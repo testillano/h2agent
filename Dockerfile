@@ -41,7 +41,7 @@ ARG ert_queuedispatcher_ver=v1.1.0
 ARG jupp0r_prometheuscpp_ver=v1.3.0
 ARG civetweb_civetweb_ver=v1.16
 ARG ert_metrics_ver=v1.3.1
-ARG ert_http2comm_ver=v2.4.3
+ARG ert_http2comm_ver=v2.5.0
 ARG nlohmann_json_ver=v3.12.0
 ARG pboettch_jsonschemavalidator_ver=2.4.0
 ARG google_test_ver=v1.11.0
@@ -174,14 +174,26 @@ RUN set -x && \
     set +x
 
 # ===========================================================================
-# ERT_HTTP2COMM
+# ERT_HTTP2COMM (LOCAL-DEV override: deps-local/http2comm)
 # ===========================================================================
+# If deps-local/http2comm is populated in the build context, that working tree
+# is built instead of the released version. deps-local/ is git-ignored; when it
+# only holds .gitkeep the released tarball is used, so canonical/CI builds are
+# unaffected.
+COPY deps-local/ /tmp/deps-local/
 RUN set -x && \
-    wget https://github.com/testillano/http2comm/archive/${ert_http2comm_ver}.tar.gz && \
-    tar xvf ${ert_http2comm_ver}.tar.gz && cd http2comm-*/ && \
+    if [ -f /tmp/deps-local/http2comm/CMakeLists.txt ]; then \
+        echo ">>> Using LOCAL http2comm source (deps-local/http2comm)" && \
+        cp -r /tmp/deps-local/http2comm h2comm-src ; \
+    else \
+        echo ">>> Using released http2comm ${ert_http2comm_ver}" && \
+        wget https://github.com/testillano/http2comm/archive/${ert_http2comm_ver}.tar.gz && \
+        tar xvf ${ert_http2comm_ver}.tar.gz && mv http2comm-*/ h2comm-src ; \
+    fi && \
+    cd h2comm-src && rm -rf CMakeCache.txt CMakeFiles && \
     cmake -DCMAKE_BUILD_TYPE=${build_type} -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=ON . && \
     make -j${make_procs} && make install && \
-    cd .. && rm -rf * && \
+    cd .. && rm -rf * /tmp/deps-local && \
     set +x
 
 # ===========================================================================

@@ -10,6 +10,8 @@ CMakeCache.txt
 **/Makefile
 build
 build-native
+deps-local/*
+!deps-local/.gitkeep
 install_manifest.txt
 CMakeDoxygenDefaults.cmake
 CMakeDoxyfile.in

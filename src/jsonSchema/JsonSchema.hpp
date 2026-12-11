@@ -61,8 +61,9 @@ public:
     *
     * Without a checker the validator rejects any document holding a string with
     * a "format" keyword. The formats known by the library (date-time, date, time,
-    * email, hostname, ipv4, ipv6, regex) are checked, and any other one (OpenAPI
-    * int64, byte, uuid...) is accepted as an annotation, as draft-07 does by default.
+    * uri, email, idn-email, hostname, ipv4, ipv6, uuid, regex) are checked, and any
+    * other one (OpenAPI int64, byte, password...) is accepted as an annotation, as
+    * draft-07 does by default.
     *
     * @param format Format keyword value
     * @param value String value to check

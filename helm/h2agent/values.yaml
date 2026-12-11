@@ -35,6 +35,7 @@ h2agent_cl:
   traffic_server_worker_threads: 1
   traffic_server_key: ""
   traffic_server_crt: ""
+  traffic_server_ca: ""
   traffic_server_matching: ""
   traffic_server_provision: ""
   traffic_client_endpoint: ""

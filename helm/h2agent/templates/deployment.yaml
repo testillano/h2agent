@@ -98,6 +98,10 @@ spec:
             - "--traffic-server-crt"
             - {{ .Values.h2agent_cl.traffic_server_crt | quote }}
             {{- end }}
+            {{- if ne .Values.h2agent_cl.traffic_server_ca ""  }}
+            - "--traffic-server-ca"
+            - {{ .Values.h2agent_cl.traffic_server_ca | quote }}
+            {{- end }}
             {{- if ne .Values.h2agent_cl.traffic_server_matching ""  }}
             - "--traffic-server-matching"
             - {{ .Values.h2agent_cl.traffic_server_matching | quote }}

@@ -28,6 +28,12 @@ cat << EOF
 
   2.2 Insecurely:
       $ curl --insecure --http2-prior-knowledge ${url}
+
+  3. Mutual TLS (traffic interface): the server also requires the client certificate
+
+      $ ./h2agent --traffic-server-key ${skey} --traffic-server-crt ${scrt} --traffic-server-key-password ${spass} --traffic-server-ca ${cacert} &
+      $ curl --http2 --cert ${ccrt} --key ${ckey} --pass ${cpass} --cacert ${cacert} https://localhost:8000/<traffic uri>   # accepted
+      $ curl --http2 --cacert ${cacert} https://localhost:8000/<traffic uri>                                                  # refused (no client certificate)
       Using firefox, you may accept the risks:
       $ firefox ${url}
 

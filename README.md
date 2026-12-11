@@ -417,6 +417,21 @@ $ docker build --build-arg boost_ver=1.85.0 --target runtime -t h2agent .
 $ boost_ver=1.85.0 ./build.sh --image
 ```
 
+### Building against a local http2comm
+
+By default the `deps` stage downloads the released `http2comm` (`ert_http2comm_ver` in the `Dockerfile`). To iterate on **unpublished** library changes (e.g. before pushing/tagging a new version), inject your local working tree into the build:
+
+```bash
+# From the h2agent repo root. Re-run whenever the library changes.
+$ rsync -a --delete \
+    --exclude='.git' --exclude='build' --exclude='CMakeCache.txt' --exclude='CMakeFiles' \
+    /path/to/http2comm/ deps-local/http2comm/
+
+$ ./build.sh --image   # log shows ">>> Using LOCAL http2comm source"
+```
+
+If `deps-local/http2comm/CMakeLists.txt` is present the `deps` stage builds that source instead of the released tarball; otherwise it falls back to the released version, so canonical/CI builds are unaffected. `deps-local/` is git-ignored. Once your change is published, remove `deps-local/http2comm` and bump the version.
+
 ### Sanitizer support
 
 ```bash
@@ -821,6 +836,13 @@ Options:
 
 [-c|--traffic-server-crt <path file>]
   Path file for traffic server crt to enable SSL/TLS; insecured by default.
+
+[--traffic-server-ca <path file>]
+  Path file for the CA (PEM) that signs the client certificates: the traffic server
+  requires and verifies them (mutual TLS), refusing clients without a certificate
+  signed by it. Needs key (-k|--traffic-server-key) and crt (-c|--traffic-server-crt).
+  Not applied to the admin interface (-s|--secure-admin). No client verification by
+  default.
 
 [-s|--secure-admin]
   When key (-k|--traffic-server-key) and crt (-c|--traffic-server-crt) are provided,
@@ -1671,6 +1693,14 @@ Once executed, a hint will show how to proceed, mainly adding these parameters t
 ```
 
 As well as some `curl` hints (secure and insecure examples).
+
+By default the traffic server only authenticates itself. To also require and verify the client certificates (mutual TLS), give the CA that signs them:
+
+```bash
+--traffic-server-key <server key file> --traffic-server-crt <server certificate file> --traffic-server-ca <CA file>
+```
+
+Then a client without a certificate signed by that CA fails the handshake (`curl` needs `--cert`/`--key`). It applies to the traffic interface only (not to the admin one secured with `--secure-admin`), and it needs the server key and certificate: a CA alone is rejected at startup, as it would leave the server in clear text accepting any client.
 
 ## Metrics
 

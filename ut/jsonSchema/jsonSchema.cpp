@@ -114,6 +114,7 @@ const nlohmann::json FormatsSchema = R"({
     "when": {"type": "string", "format": "date-time"},
     "where": {"type": "string", "format": "ipv4"},
     "id": {"type": "string", "format": "uuid"},
+    "secret": {"type": "string", "format": "password"},
     "blob": {"type": "string", "format": "byte"},
     "count": {"type": "integer", "format": "int64"}
   }
@@ -123,7 +124,7 @@ TEST_F(jsonSchema_test, FormatKnownValid)
 {
     EXPECT_TRUE(jsonSchema_test::json_schema_.setJson(FormatsSchema));
     std::string error{};
-    EXPECT_TRUE(jsonSchema_test::json_schema_.validate(R"({"when": "2026-11-28T21:10:53+00:00", "where": "10.0.0.1"})"_json, error));
+    EXPECT_TRUE(jsonSchema_test::json_schema_.validate(R"({"when": "2026-11-28T21:10:53+00:00", "where": "10.0.0.1", "id": "123e4567-e89b-12d3-a456-426614174000"})"_json, error));
     EXPECT_TRUE(error.empty());
 }
 
@@ -136,13 +137,16 @@ TEST_F(jsonSchema_test, FormatKnownInvalid)
     error.clear();
     EXPECT_FALSE(jsonSchema_test::json_schema_.validate(R"({"where": "10.0.0.300"})"_json, error));
     EXPECT_FALSE(error.empty());
+    error.clear();
+    EXPECT_FALSE(jsonSchema_test::json_schema_.validate(R"({"id": "not-a-uuid"})"_json, error));
+    EXPECT_FALSE(error.empty());
 }
 
 TEST_F(jsonSchema_test, FormatUnknownIsAnnotation)
 {
     EXPECT_TRUE(jsonSchema_test::json_schema_.setJson(FormatsSchema));
     std::string error{};
-    EXPECT_TRUE(jsonSchema_test::json_schema_.validate(R"({"id": "not-a-uuid", "blob": "@@@", "count": 7})"_json, error));
+    EXPECT_TRUE(jsonSchema_test::json_schema_.validate(R"({"secret": "@@@", "blob": "@@@", "count": 7})"_json, error));
     EXPECT_TRUE(error.empty());
 }
 
@@ -150,6 +154,8 @@ TEST(jsonSchemaFormatCheck, Direct)
 {
     EXPECT_NO_THROW(h2agent::jsonschema::JsonSchema::formatCheck("date-time", "2026-11-29T23:59:58+00:00"));
     EXPECT_THROW(h2agent::jsonschema::JsonSchema::formatCheck("date-time", "2026-13-29"), std::invalid_argument);
-    EXPECT_NO_THROW(h2agent::jsonschema::JsonSchema::formatCheck("uuid", "anything"));
+    EXPECT_THROW(h2agent::jsonschema::JsonSchema::formatCheck("uuid", "anything"), std::invalid_argument);
+    EXPECT_NO_THROW(h2agent::jsonschema::JsonSchema::formatCheck("password", "anything")); // unknown: annotation
+    EXPECT_NO_THROW(h2agent::jsonschema::JsonSchema::formatCheck("iri", "anything")); // draft-07 built-in the library does not check
     EXPECT_NO_THROW(h2agent::jsonschema::JsonSchema::formatCheck("", ""));
 }

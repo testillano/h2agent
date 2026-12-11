@@ -95,6 +95,9 @@ ert::metrics::Metrics *myMetrics = nullptr;
 
 const char* AdminApiName = "admin";
 const char* AdminApiVersion = "v2";
+
+// Startup banner, defined at the end of the file (see there why)
+const char* programHeader();
 }
 
 /////////////////////////
@@ -349,6 +352,13 @@ void usage(int rc, const std::string &errorMessage = "")
 
        << "[-c|--traffic-server-crt <path file>]\n"
        << "  Path file for traffic server crt to enable SSL/TLS; insecured by default.\n\n"
+
+       << "[--traffic-server-ca <path file>]\n"
+       << "  Path file for the CA (PEM) that signs the client certificates: the traffic server\n"
+       << "  requires and verifies them (mutual TLS), refusing clients without a certificate\n"
+       << "  signed by it. Needs key (-k|--traffic-server-key) and crt (-c|--traffic-server-crt).\n"
+       << "  Not applied to the admin interface (-s|--secure-admin). No client verification by\n"
+       << "  default.\n\n"
 
        << "[-s|--secure-admin]\n"
        << "  When key (-k|--traffic-server-key) and crt (-c|--traffic-server-crt) are provided,\n"
@@ -637,6 +647,7 @@ int main(int argc, char* argv[])
 #endif
     std::string traffic_server_key_file = "";
     std::string traffic_server_key_password = "";
+    std::string traffic_server_ca_file = "";
     std::string traffic_server_crt_file = "";
     bool admin_secured = false;
     bool traffic_server_ignore_request_body = false;
@@ -798,6 +809,11 @@ int main(int argc, char* argv[])
             || readCmdLine(argv, argv + argc, "--traffic-server-crt", value))
     {
         traffic_server_crt_file = value;
+    }
+
+    if (readCmdLine(argv, argv + argc, "--traffic-server-ca", value))
+    {
+        traffic_server_ca_file = value;
     }
 
     if (readCmdLine(argv, argv + argc, "-s")
@@ -965,31 +981,15 @@ int main(int argc, char* argv[])
     // Secure options
     bool traffic_server_enabled = (toNumber(traffic_server_port) > 0);
     bool traffic_secured = (!traffic_server_key_file.empty() && !traffic_server_crt_file.empty());
+    // A CA without a secured traffic server would leave it in clear text, accepting any client:
+    // the opposite of what was asked, so it is an error (not ignored like the key password).
+    if (!traffic_server_ca_file.empty() && traffic_server_enabled && !traffic_secured) {
+        usage(EXIT_FAILURE, "'--traffic-server-ca' needs '--traffic-server-key' and '--traffic-server-crt' !");
+    }
     bool hasPEMpasswordPrompt = (admin_secured && traffic_secured && traffic_server_key_password.empty());
 
     /////////////////////////////////////////////////////////////////////////////////////////////////////////////
-    const std::string programHeader = R"(
-
-88            ad888888b,
-88           d8"     "88                                                     ,d
-88                   a8P                                                     88
-88,dPPYba,        ,d8P"   ,adPPYYba,   ,adPPYb,d8   ,adPPYba,  8b,dPPYba,  MM88MMM
-88P'    "8a     a8P"      ""     `Y8  a8"    `Y88  a8P_____88  88P'   `"8a   88
-88       88   a8P'        ,adPPPPP88  8b       88  8PP"""""""  88       88   88
-88       88  d8"          88,    ,88  "8a,   ,d88  "8b,   ,aa  88       88   88,
-88       88  88888888888  `"8bbdP"Y8   `"YbbdP"Y8   `"Ybbd8"'  88       88   "Y888
-                                       aa,    ,88
-                                        "Y8bbdP"
-
-https://github.com/testillano/h2agent
-
-Quick Start:    https://github.com/testillano/h2agent#quick-start
-Overview:       https://testillano.github.io/h2agent/overview/
-
-
-)";
-
-    std::cout << programHeader;
+    std::cout << programHeader();
     std::cout << currentDateTime() << ": Starting " << application_name << " " << (gitVersion.empty() ? "":gitVersion) << '\n';
     std::cout << '\n';
     std::cout << "Log level: " << ert::tracing::Logger::levelAsString(ert::tracing::Logger::getLevel()) << '\n';
@@ -1038,7 +1038,9 @@ Overview:       https://testillano.github.io/h2agent/overview/
             }
         }
 
+        std::cout << "Traffic server ca file: " << ((traffic_server_ca_file != "") ? traffic_server_ca_file : "<not provided>") << '\n';
         std::cout << "Traffic secured: " << (traffic_secured ? "yes":"no") << '\n';
+        std::cout << "Traffic client certificate verification: " << ((traffic_secured && !traffic_server_ca_file.empty()) ? "yes (mutual TLS)":"no") << '\n';
     }
 
     std::cout << "Admin secured: " << (traffic_secured ? (admin_secured ? "yes":"no"):(admin_secured ? "ignored":"no")) << '\n';
@@ -1082,8 +1084,7 @@ Overview:       https://testillano.github.io/h2agent/overview/
     std::cout << "Short-term files close delay (usecs): " << myConfiguration->getShortTermFilesCloseDelayUsecs() << '\n';
     std::cout << "Remote servers lazy connection: " << (myConfiguration->getLazyClientConnection() ? "true":"false") << '\n';
     std::cout << "Traffic client connections: " << myConfiguration->getTrafficClientConnections() << '\n';
-    std::cout << "Traffic client worker threads: " << traffic_client_worker_threads_pool << (traffic_client_worker_threads_pool == 0 ? " (disabled)" : ""
-                                      ) << '\n';
+    std::cout << "Traffic client worker threads: " << traffic_client_worker_threads_pool << (traffic_client_worker_threads_pool == 0 ? " (disabled)" : "") << '\n';
 
     // Flush:
     std::cout << std::endl;
@@ -1095,7 +1096,7 @@ Overview:       https://testillano.github.io/h2agent/overview/
     // Prometheus
     myMetrics = (disable_metrics ? nullptr:new ert::metrics::Metrics);
     if (myMetrics) {
-    std::string bind_address_port_prometheus_exposer = bind_address_prometheus_exposer + std::string(":") + prometheus_port;
+        std::string bind_address_port_prometheus_exposer = bind_address_prometheus_exposer + std::string(":") + prometheus_port;
         if(!myMetrics->serve(bind_address_port_prometheus_exposer)) {
             std::cerr << currentDateTime() << ": Initialization error in prometheus interface (" << bind_address_port_prometheus_exposer << "). Exiting ..." << '\n';
             myExit(EXIT_FAILURE);
@@ -1136,7 +1137,7 @@ Overview:       https://testillano.github.io/h2agent/overview/
     std::unique_ptr<boost::asio::executor_work_guard<boost::asio::io_context::executor_type>> clientWorkerPoolWork;
     std::vector<std::thread> clientWorkerPoolThreads;
     if (traffic_client_worker_threads_pool > 0) {
-    myClientWorkerIoContext = new boost::asio::io_context();
+        myClientWorkerIoContext = new boost::asio::io_context();
         clientWorkerPoolWork = std::make_unique<boost::asio::executor_work_guard<boost::asio::io_context::executor_type>>(
                                    boost::asio::make_work_guard(*myClientWorkerIoContext));
         for (int i = 0; i < traffic_client_worker_threads_pool; i++) {
@@ -1171,7 +1172,7 @@ Overview:       https://testillano.github.io/h2agent/overview/
 
     // Traffic server
     if (traffic_server_enabled) {
-    myTrafficHttp2Server = new h2agent::http2::MyTrafficHttp2Server("h2agent_traffic_server", traffic_server_worker_threads, traffic_server_max_worker_threads, myTimersIoContext, queue_dispatcher_max_size);
+        myTrafficHttp2Server = new h2agent::http2::MyTrafficHttp2Server("h2agent_traffic_server", traffic_server_worker_threads, traffic_server_max_worker_threads, myTimersIoContext, queue_dispatcher_max_size);
         myTrafficHttp2Server->enableMetrics(myMetrics, responseDelaySecondsHistogramBucketBoundaries, messageSizeBytesHistogramBucketBoundaries, application_name/*source label*/);
         myTrafficHttp2Server->enableMyMetrics(myMetrics, application_name/*source label*/, responseDelaySecondsHistogramBucketBoundaries);
         myTrafficHttp2Server->setApiName(traffic_server_api_name);
@@ -1202,7 +1203,7 @@ Overview:       https://testillano.github.io/h2agent/overview/
     bool success = false;
 
     if (schema_file != "") {
-    success = h2agent::model::getFileContent(schema_file, fileContent);
+        success = h2agent::model::getFileContent(schema_file, fileContent);
         std::string log = "Schema configuration load failed and will be ignored";
         if (success)
             success = h2agent::model::parseJsonContent(fileContent, jsonObject);
@@ -1221,7 +1222,7 @@ Overview:       https://testillano.github.io/h2agent/overview/
     // its entries (#{key}). myTrafficHttp2Server is already referenced in the admin
     // server (set within the traffic server creation block above):
     if (vault_file != "") {
-    success = h2agent::model::getFileContent(vault_file, fileContent);
+        success = h2agent::model::getFileContent(vault_file, fileContent);
         std::string log = "Vault configuration load failed and will be ignored";
         if (success)
             success = h2agent::model::parseJsonContent(fileContent, jsonObject);
@@ -1237,9 +1238,9 @@ Overview:       https://testillano.github.io/h2agent/overview/
     }
 
     // Datasets: loaded with the vault, before the provisions (which read them at run time):
-for (const auto &entry : dataset_files) {
-    static const std::string decodeSuffix = ":decode";
-    const bool decode = (entry.size() > decodeSuffix.size() && entry.compare(entry.size() - decodeSuffix.size(), decodeSuffix.size(), decodeSuffix) == 0);
+    for (const auto &entry : dataset_files) {
+        static const std::string decodeSuffix = ":decode";
+        const bool decode = (entry.size() > decodeSuffix.size() && entry.compare(entry.size() - decodeSuffix.size(), decodeSuffix.size(), decodeSuffix) == 0);
         const std::string path = decode ? entry.substr(0, entry.size() - decodeSuffix.size()) : entry;
         nlohmann::json summary;
         std::string error;
@@ -1251,8 +1252,8 @@ for (const auto &entry : dataset_files) {
     // Traffic configuration
     if (traffic_server_enabled) {
 
-    // Matching configuration
-    if (traffic_server_matching_file != "") {
+        // Matching configuration
+        if (traffic_server_matching_file != "") {
             success = h2agent::model::getFileContent(traffic_server_matching_file, fileContent);
             std::string log = "Server matching configuration load failed and will be ignored";
             if (success)
@@ -1308,7 +1309,7 @@ for (const auto &entry : dataset_files) {
 
     // Client configuration
     if (traffic_client_endpoint_file != "") {
-    success = h2agent::model::getFileContent(traffic_client_endpoint_file, fileContent);
+        success = h2agent::model::getFileContent(traffic_client_endpoint_file, fileContent);
         std::string log = "Client endpoint configuration load failed and will be ignored";
         if (success)
             success = h2agent::model::parseJsonContent(fileContent, jsonObject);
@@ -1324,7 +1325,7 @@ for (const auto &entry : dataset_files) {
     }
 
     if (traffic_client_provision_file != "") {
-    success = h2agent::model::getFileContent(traffic_client_provision_file, fileContent);
+        success = h2agent::model::getFileContent(traffic_client_provision_file, fileContent);
         std::string log = "Client provision configuration load failed and will be ignored";
         if (success)
             success = h2agent::model::parseJsonContent(fileContent, jsonObject);
@@ -1342,10 +1343,15 @@ for (const auto &entry : dataset_files) {
 
     // Associate data containers:
     if (traffic_server_enabled) {
-    myTrafficHttp2Server->setAdminData(myAdminHttp2Server->getAdminData()); // to retrieve mock behaviour configuration
+        myTrafficHttp2Server->setAdminData(myAdminHttp2Server->getAdminData()); // to retrieve mock behaviour configuration
         myTrafficHttp2Server->setClientProvisionTrigger([](const std::string &clientProvisionId, const std::string &inState) {
             myAdminHttp2Server->triggerClientProvision(clientProvisionId, inState);
         });
+    }
+
+    // Client certificate verification (mutual TLS), traffic interface only:
+    if (traffic_server_enabled && traffic_secured && !traffic_server_ca_file.empty()) {
+        myTrafficHttp2Server->setServerClientCaFile(traffic_server_ca_file);
     }
 
     // Server key password:
@@ -1355,18 +1361,18 @@ for (const auto &entry : dataset_files) {
     }
 
     if (hasPEMpasswordPrompt) {
-    std::cout << "You MUST wait for both 'PEM pass phrase' prompts (10 seconds between them) ..." << '\n';
-    std::cout << "To avoid these prompts, you may provide '--server-key-password':" << '\n';
-}
+        std::cout << "You MUST wait for both 'PEM pass phrase' prompts (10 seconds between them) ..." << '\n';
+        std::cout << "To avoid these prompts, you may provide '--server-key-password':" << '\n';
+    }
 
-int rc1 = EXIT_SUCCESS;
-int rc2 = EXIT_SUCCESS;
-std::thread t1([&] { rc1 = myAdminHttp2Server->serve(bind_address, admin_port, admin_secured ? traffic_server_key_file:"", admin_secured ? traffic_server_crt_file:"", ADMIN_NGHTTP2_SERVER_THREADS);});
+    int rc1 = EXIT_SUCCESS;
+    int rc2 = EXIT_SUCCESS;
+    std::thread t1([&] { rc1 = myAdminHttp2Server->serve(bind_address, admin_port, admin_secured ? traffic_server_key_file:"", admin_secured ? traffic_server_crt_file:"", ADMIN_NGHTTP2_SERVER_THREADS);});
 
     if (hasPEMpasswordPrompt) std::this_thread::sleep_for(std::chrono::milliseconds(10000)); // This sleep is to separate prompts and allow cin to get both of them.
-        // This is weird ! So, --server-key-password SHOULD BE PROVIDED for TLS/SSL
+    // This is weird ! So, --server-key-password SHOULD BE PROVIDED for TLS/SSL
 
-        std::thread t2([&] {
+    std::thread t2([&] {
         if (myTrafficHttp2Server) {
             rc2 = myTrafficHttp2Server->serve(bind_address, traffic_server_port, traffic_server_key_file, traffic_server_crt_file, traffic_server_io_threads);
         }
@@ -1378,17 +1384,45 @@ std::thread t1([&] { rc1 = myAdminHttp2Server->serve(bind_address, admin_port, a
     if (rc1 != EXIT_SUCCESS) myExit(rc1);
     if (rc2 != EXIT_SUCCESS) myExit(rc2);
 
-        // Join timers thread
-        tt.join();
+    // Join timers thread
+    tt.join();
 
-        // Join client worker pool threads
-        clientWorkerPoolWork.reset(); // release work guard so threads can exit
-for (auto& t : clientWorkerPoolThreads) t.join();
+    // Join client worker pool threads
+    clientWorkerPoolWork.reset(); // release work guard so threads can exit
+    for (auto& t : clientWorkerPoolThreads) t.join();
 
-            // Join synchronous nghttp2 serve() threads
-            t1.join();
-            t2.join();
+    // Join synchronous nghttp2 serve() threads
+    t1.join();
+    t2.join();
 
-            myExit(EXIT_SUCCESS);
-        }
+    myExit(EXIT_SUCCESS);
+}
 
+// Last in the file on purpose: astyle 3.1 (format.sh) mis-tracks a multi-line raw
+// string and mis-indents whatever follows it that holds a string ending in ')'.
+namespace
+{
+const char* programHeader()
+{
+    return R"(
+
+88            ad888888b,
+88           d8"     "88                                                     ,d
+88                   a8P                                                     88
+88,dPPYba,        ,d8P"   ,adPPYYba,   ,adPPYb,d8   ,adPPYba,  8b,dPPYba,  MM88MMM
+88P'    "8a     a8P"      ""     `Y8  a8"    `Y88  a8P_____88  88P'   `"8a   88
+88       88   a8P'        ,adPPPPP88  8b       88  8PP"""""""  88       88   88
+88       88  d8"          88,    ,88  "8a,   ,d88  "8b,   ,aa  88       88   88,
+88       88  88888888888  `"8bbdP"Y8   `"YbbdP"Y8   `"Ybbd8"'  88       88   "Y888
+                                       aa,    ,88
+                                        "Y8bbdP"
+
+https://github.com/testillano/h2agent
+
+Quick Start:    https://github.com/testillano/h2agent#quick-start
+Overview:       https://testillano.github.io/h2agent/overview/
+
+
+)";
+}
+}

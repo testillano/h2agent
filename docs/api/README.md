@@ -147,7 +147,7 @@ Load of a set of schemas through an array object is allowed. So, instead of laun
 
 A schema set fails with the first failed item, giving a 'pluralized' version of the single load failed response message.
 
-String `format` keywords: `date-time`, `date`, `time`, `email`, `hostname`, `ipv4`, `ipv6` and `regex` are checked (a value out of the format fails the validation). Any other format (for example the OpenAPI `int64`, `byte` or `uuid`) is an annotation and is not checked.
+String `format` keywords: `date-time`, `date`, `time`, `uri`, `email`, `idn-email`, `hostname`, `ipv4`, `ipv6`, `uuid` and `regex` are checked (a value out of the format fails the validation). Any other format (for example the OpenAPI `int64`, `byte` or `password`) is an annotation and is not checked.
 
 ### Vault
 
