@@ -219,6 +219,10 @@ jobs:
   deploy_pages:
     needs: [unit_tests_and_coverage, doxygen]
     name: Deploy GitHub Pages
+    # Only the master branch deploys: the 'github-pages' environment protection
+    # rejects tags and pull requests, and every rejected run leaves a failed
+    # deployment (shown by the Pages badge).
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     # Do not fail the whole pipeline (image push, helm publish) if Pages hiccups:
     continue-on-error: true
