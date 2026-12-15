@@ -33,6 +33,11 @@ h2agent_cl:
   traffic_server_api_name: ""
   traffic_server_api_version: ""
   traffic_server_worker_threads: 1
+  # TLS, alternative A: paths in the pod (e.g. of a config map you mount) of the
+  # server key and certificate (--traffic-server-key / --traffic-server-crt) and
+  # of the CA signing the client certificates (--traffic-server-ca, mutual TLS;
+  # needs key and crt). Prefer alternative B (the 'tls' Secret, below): a config
+  # map keeps the private key in clear. Empty = not passed.
   traffic_server_key: ""
   traffic_server_crt: ""
   traffic_server_ca: ""
@@ -56,6 +61,23 @@ h2agent_cl:
     enabled: false
 
 utilsMountPath: "/opt/utils"
+
+# TLS, alternative B (recommended): an existing Secret with the standard TLS keys,
+# mounted read-only at mountPath (the process only reads files):
+#   tls.key       -> --traffic-server-key           (required)
+#   tls.crt       -> --traffic-server-crt           (required)
+#   ca.crt        -> --traffic-server-ca            (when ca: true; mutual TLS)
+#   key-password  -> --traffic-server-key-password  (when keyPassword: true)
+# e.g. a kubernetes.io/tls Secret (kubectl create secret tls, cert-manager). The
+# key password reaches the process through an environment variable: it is not
+# written in the pod spec (it is in the process command line, inside the pod).
+# Not combinable with alternative A (h2agent_cl.traffic_server_key/crt/ca).
+# Empty secret = alternative A or no TLS.
+tls:
+  secret: ""
+  mountPath: /etc/h2agent/tls
+  ca: false
+  keyPassword: false
 
 service:
   type: ClusterIP

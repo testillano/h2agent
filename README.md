@@ -2148,9 +2148,77 @@ Take as example the component test chart `ct-h2agent` (`./helm/ct-h2agent`), whe
 
 ### Agent configuration files
 
-Some [command line](#Command-line) arguments used by the `h2agent` process are files, so they could be added by mean a `config map` (key & certificate for secured connections and matching/provision configuration files).
+Some [command line](#Command-line) arguments used by the `h2agent` process are files, so they could be added by mean a `config map` (matching/provision configuration files) or a `secret` (key & certificate for secured connections, see [TLS certificates in the chart](#tls-certificates-in-the-chart)).
 
-The chart passes them from the `h2agent_cl` values (paths inside the container, e.g. where the config map is mounted): `schema`, `vault`, `datasets` (a list: one `--dataset <path>[:decode]` per entry), `traffic_server_matching`, `traffic_server_provision`, `traffic_client_endpoint`, `traffic_client_provision`, plus `traffic_server_key` / `traffic_server_crt`. At startup they are loaded in this order: schemas, vault, datasets, server matching, server provisions, client endpoints, client provisions. So a `vault` given here is there before the provisions which hold load-time references to it (`#{key}`, `#{<type>:key}`, `"#preset"`), with no extra loading step.
+The chart passes them from the `h2agent_cl` values (paths inside the container, e.g. where the config map is mounted): `schema`, `vault`, `datasets` (a list: one `--dataset <path>[:decode]` per entry), `traffic_server_matching`, `traffic_server_provision`, `traffic_client_endpoint`, `traffic_client_provision`, plus `traffic_server_key` / `traffic_server_crt` / `traffic_server_ca` (TLS, alternative A below). At startup they are loaded in this order: schemas, vault, datasets, server matching, server provisions, client endpoints, client provisions. So a `vault` given here is there before the provisions which hold load-time references to it (`#{key}`, `#{<type>:key}`, `"#preset"`), with no extra loading step.
+
+### TLS certificates in the chart
+
+The `h2agent` process only reads files: the TLS options (`--traffic-server-key`, `--traffic-server-crt`, `--traffic-server-ca`) take paths inside the container. A Kubernetes object holding the files (a config map, a secret) is therefore mounted as a volume, where each of its keys shows up as one file, and the options point to those files. The chart offers two alternatives to do it. They cannot be combined (the chart refuses to render both).
+
+How a secret (or a config map) reaches the process:
+
+```
+Secret key       File in the container        Option
+tls.key ->       /etc/h2agent/tls/tls.key ->  --traffic-server-key
+tls.crt ->       /etc/h2agent/tls/tls.crt ->  --traffic-server-crt
+ca.crt ->        /etc/h2agent/tls/ca.crt ->   --traffic-server-ca
+key-password ->  (environment variable) ->    --traffic-server-key-password
+```
+
+The two alternatives side by side:
+
+| | Alternative A: paths to your files | Alternative B (recommended): TLS secret |
+|---|---|---|
+| Where the files come from | A config map of yours (mounted by a wrapper chart) or the image | An existing secret, mounted read-only by the chart at `tls.mountPath` |
+| What you set in the values | `h2agent_cl.traffic_server_key`, `h2agent_cl.traffic_server_crt` and, for mutual TLS, `h2agent_cl.traffic_server_ca` (paths) | `tls.secret` (its name); `tls.ca: true` for mutual TLS; `tls.keyPassword: true` for an encrypted key |
+| Paths written in the values | Yes, every one | None: the chart derives them from `tls.mountPath` |
+| Private key protection | In clear in the config map (anyone allowed to read config maps reads it) | A secret: RBAC can restrict it and it can be encrypted at rest |
+| Encrypted key (password) | Not possible | `key-password` key of the secret, passed through an environment variable |
+| Mutual TLS (client CA) | `h2agent_cl.traffic_server_ca` path | `ca.crt` key of the secret and `tls.ca: true` |
+| Works with `kubectl create secret tls` / cert-manager | No | Yes (standard key names) |
+
+TLS values of the chart:
+
+| Value | Default | Meaning |
+|-------|---------|---------|
+| `h2agent_cl.traffic_server_key` / `h2agent_cl.traffic_server_crt` | `""` | Alternative A: paths of the server key and certificate (`--traffic-server-key` / `--traffic-server-crt`). |
+| `h2agent_cl.traffic_server_ca` | `""` | Alternative A: path of the CA signing the client certificates (`--traffic-server-ca`, mutual TLS). Needs key and certificate. |
+| `tls.secret` | `""` | Alternative B: name of an existing secret with the standard TLS keys. Empty = alternative A or no TLS. |
+| `tls.mountPath` | `/etc/h2agent/tls` | Alternative B: where the secret is mounted (read-only). |
+| `tls.ca` | `false` | Alternative B: the secret has `ca.crt` -> `--traffic-server-ca` (mutual TLS). |
+| `tls.keyPassword` | `false` | Alternative B: the secret has `key-password` -> `--traffic-server-key-password` (encrypted private key). |
+
+**Alternative A: paths to files you provide.** Set `h2agent_cl.traffic_server_key`, `traffic_server_crt` and, for mutual TLS, `traffic_server_ca` to the paths of files that are already in the container: a config map of yours mounted by a wrapper chart, or files baked into the image. The chart passes those paths and nothing else. Simple, but a config map keeps the private key in clear (anyone allowed to read config maps reads it) and there is no way to give the key password.
+
+**Alternative B (recommended): a TLS secret.** Set `tls.secret` to an existing secret with the standard TLS keys. The chart mounts it read-only at `tls.mountPath` (default `/etc/h2agent/tls`) and passes the options itself, so no path is written in the values:
+
+| Secret key | File in the container | Option | Needed |
+|------------|------------------------|--------|--------|
+| `tls.key` | `/etc/h2agent/tls/tls.key` | `--traffic-server-key` | always |
+| `tls.crt` | `/etc/h2agent/tls/tls.crt` | `--traffic-server-crt` | always |
+| `ca.crt` | `/etc/h2agent/tls/ca.crt` | `--traffic-server-ca` | `tls.ca: true` (mutual TLS: verify the client certificates) |
+| `key-password` | (not a file: an environment variable) | `--traffic-server-key-password` | `tls.keyPassword: true` (encrypted private key) |
+
+These are the key names Kubernetes uses for its `kubernetes.io/tls` secrets (`tls.key`, `tls.crt`; `ca.crt` is the usual name for the CA, e.g. in cert-manager), so a secret created with `kubectl create secret tls` or issued by cert-manager works as it is. `tls.ca` and `tls.keyPassword` are explicit because the chart cannot look inside the secret when rendering: an option pointing to a missing key would stop h2agent at startup.
+
+About the key password: an interactive prompt is not possible in a pod (no terminal), so the password is given as an option. With alternative B it is never written in the values nor in the pod spec (`kubectl get pod -o yaml` only shows `$(H2AGENT_TRAFFIC_SERVER_KEY_PASSWORD)`): the chart takes it from the `key-password` key of the secret as an environment variable, which Kubernetes expands into the option when it starts the container. It is still visible in the process command line inside the container (`ps`, `/proc/1/cmdline`), for anyone allowed to `kubectl exec` into the pod.
+
+Examples:
+
+```bash
+# Server TLS only (key and certificate):
+$ kubectl create secret tls h2agent-tls --key server.key --cert server.crt
+$ helm install h2agent helm/h2agent --set tls.secret=h2agent-tls
+
+# Mutual TLS with an encrypted key: the same key names, plus ca.crt and key-password
+$ kubectl create secret generic h2agent-tls \
+    --from-file=tls.key=server.key --from-file=tls.crt=server.crt --from-file=ca.crt=ca.crt \
+    --from-literal=key-password='<key password>'
+$ helm install h2agent helm/h2agent --set tls.secret=h2agent-tls --set tls.ca=true --set tls.keyPassword=true
+```
+
+The chart also refuses to render a CA without the server key and certificate (`--traffic-server-ca` needs a TLS server), and `tls.ca` / `tls.keyPassword` without `tls.secret`, instead of deploying a pod that would not start.
 
 ## Troubleshooting
 

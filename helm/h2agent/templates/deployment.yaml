@@ -1,3 +1,25 @@
+{{- $cl := .Values.h2agent_cl }}
+{{- $tls := .Values.tls | default dict }}
+{{- /* TLS files: alternative A (h2agent_cl paths) or B (tls Secret, standard keys) */}}
+{{- $tlsDir := $tls.mountPath | default "/etc/h2agent/tls" }}
+{{- $key := $cl.traffic_server_key }}
+{{- $crt := $cl.traffic_server_crt }}
+{{- $ca := $cl.traffic_server_ca }}
+{{- if $tls.secret }}
+{{- if or $cl.traffic_server_key $cl.traffic_server_crt $cl.traffic_server_ca }}
+{{- fail "tls.secret is not combinable with h2agent_cl.traffic_server_key/crt/ca: use one alternative" }}
+{{- end }}
+{{- $key = printf "%s/tls.key" $tlsDir }}
+{{- $crt = printf "%s/tls.crt" $tlsDir }}
+{{- $ca = ternary (printf "%s/ca.crt" $tlsDir) "" (eq (toString $tls.ca) "true") }}
+{{- else if or (eq (toString $tls.ca) "true") (eq (toString $tls.keyPassword) "true") }}
+{{- fail "tls.ca and tls.keyPassword need tls.secret (the Secret holding ca.crt / key-password)" }}
+{{- end }}
+{{- /* Fail at render time instead of a pod that never starts */}}
+{{- if and $ca (not (and $key $crt)) }}
+{{- fail "h2agent_cl.traffic_server_ca needs h2agent_cl.traffic_server_key and h2agent_cl.traffic_server_crt (mutual TLS needs a TLS server)" }}
+{{- end }}
+{{- $keyPassword := and $tls.secret (eq (toString $tls.keyPassword) "true") }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -16,11 +38,18 @@ spec:
       annotations:
         sidecar.istio.io/inject: {{ .Values.global.istio.sidecar.inject | default false | quote }}
     spec:
-      {{- if .Values.utilsMountPath }}
+      {{- if or .Values.utilsMountPath $tls.secret }}
       volumes:
+        {{- if .Values.utilsMountPath }}
         - name: {{ include "h2agent.name" . }}-helper-functions-cfg-vol
           configMap:
             name: {{ include "h2agent.name" . | lower | replace "_" "-" }}-helpers-config
+        {{- end }}
+        {{- if $tls.secret }}
+        - name: {{ include "h2agent.name" . }}-tls
+          secret:
+            secretName: {{ $tls.secret | quote }}
+        {{- end }}
       {{- end }}
       {{- if .Values.wait_for.enabled }}
       initContainers:
@@ -52,12 +81,26 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          {{- if .Values.utilsMountPath }}
+          {{- if or .Values.utilsMountPath $tls.secret }}
           volumeMounts:
+            {{- if .Values.utilsMountPath }}
             - name: {{ include "h2agent.name" . }}-helper-functions-cfg-vol
               mountPath: {{ .Values.utilsMountPath }}
+            {{- end }}
+            {{- if $tls.secret }}
+            - name: {{ include "h2agent.name" . }}-tls
+              mountPath: {{ $tlsDir | quote }}
+              readOnly: true
+            {{- end }}
           {{- end }}
           env:
+{{- if $keyPassword }}
+            - name: H2AGENT_TRAFFIC_SERVER_KEY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $tls.secret | quote }}
+                  key: key-password
+{{- end }}
 {{- if .Values.service.traffic_proxy_port | default false }}
             - name: H2AGENT_TRAFFIC_PROXY_PORT
               value: {{ .Values.service.traffic_proxy_port | quote }}
@@ -90,17 +133,21 @@ spec:
             {{- end }}
             - "--traffic-server-worker-threads"
             - {{ .Values.h2agent_cl.traffic_server_worker_threads | quote }}
-            {{- if ne .Values.h2agent_cl.traffic_server_key ""  }}
+            {{- if $key }}
             - "--traffic-server-key"
-            - {{ .Values.h2agent_cl.traffic_server_key | quote }}
+            - {{ $key | quote }}
             {{- end }}
-            {{- if ne .Values.h2agent_cl.traffic_server_crt ""  }}
+            {{- if $crt }}
             - "--traffic-server-crt"
-            - {{ .Values.h2agent_cl.traffic_server_crt | quote }}
+            - {{ $crt | quote }}
             {{- end }}
-            {{- if ne .Values.h2agent_cl.traffic_server_ca ""  }}
+            {{- if $keyPassword }}
+            - "--traffic-server-key-password"
+            - "$(H2AGENT_TRAFFIC_SERVER_KEY_PASSWORD)"
+            {{- end }}
+            {{- if $ca }}
             - "--traffic-server-ca"
-            - {{ .Values.h2agent_cl.traffic_server_ca | quote }}
+            - {{ $ca | quote }}
             {{- end }}
             {{- if ne .Values.h2agent_cl.traffic_server_matching ""  }}
             - "--traffic-server-matching"
