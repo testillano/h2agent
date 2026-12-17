@@ -33,6 +33,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE  OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
+#include <algorithm>
 #include <boost/optional.hpp>
 #include <sstream>
 #include <map>
@@ -103,20 +104,31 @@ void MyTrafficHttp2Server::enableMyMetrics(ert::metrics::Metrics *metrics, const
     }
 }
 
+// No restriction for a simulated node beyond these: the provision decides the answer.
+const std::vector<std::string> &MyTrafficHttp2Server::methods()
+{
+    static const std::vector<std::string> list = {"POST", "GET", "PUT", "DELETE", "HEAD", "PATCH", "OPTIONS"};
+    return list;
+}
+
+bool MyTrafficHttp2Server::isMethod(const std::string &method)
+{
+    const auto &list = methods();
+    return std::find(list.begin(), list.end(), method) != list.end();
+}
+
 bool MyTrafficHttp2Server::checkMethodIsAllowed(
     const nghttp2::asio_http2::server::request& req,
     std::vector<std::string>& allowedMethods)
 {
-    // NO RESTRICTIONS FOR SIMULATED NODE
-    allowedMethods = {"POST", "GET", "PUT", "DELETE", "HEAD"};
-    return (req.method() == "POST" || req.method() == "GET" || req.method() == "PUT" || req.method() == "DELETE" || req.method() == "HEAD");
+    allowedMethods = methods();
+    return isMethod(req.method());
 }
 
 bool MyTrafficHttp2Server::checkMethodIsImplemented(
     const nghttp2::asio_http2::server::request& req)
 {
-    // NO RESTRICTIONS FOR SIMULATED NODE
-    return (req.method() == "POST" || req.method() == "GET" || req.method() == "PUT" || req.method() == "DELETE" || req.method() == "HEAD");
+    return isMethod(req.method());
 }
 
 

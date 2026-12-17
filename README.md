@@ -1132,7 +1132,7 @@ Options:
 [-t|--timeout-milliseconds <value>]
   Time in milliseconds to wait for requests response. Defaults to 5000.
 
-[-m|--method <POST|GET|PUT|DELETE|HEAD>]
+[-m|--method <POST|GET|PUT|DELETE|HEAD|PATCH|OPTIONS>]
   Request method. Defaults to 'GET'.
 
 [--header <value>]
@@ -1333,7 +1333,7 @@ To print accumulated statistics you can send UDP message 'STATS' or stop/interru
 
 [-m|--method <value>]
   Request method. Defaults to 'GET'. After optional parsing, should be one of:
-  POST|GET|PUT|DELETE|HEAD.
+  POST|GET|PUT|DELETE|HEAD|PATCH|OPTIONS.
 
 -u|--uri <value>
  URI to access.

@@ -72,7 +72,7 @@ void usage(int rc, const std::string &errorMessage = "")
        << "[-t|--timeout-milliseconds <value>]\n"
        << "  Time in milliseconds to wait for requests response. Defaults to 5000.\n\n"
 
-       << "[-m|--method <POST|GET|PUT|DELETE|HEAD>]\n"
+       << "[-m|--method <POST|GET|PUT|DELETE|HEAD|PATCH|OPTIONS>]\n"
        << "  Request method. Defaults to 'GET'.\n\n"
 
        << "[--header <value>]\n"
@@ -201,9 +201,9 @@ int main(int argc, char* argv[])
             || cmdOptionExists(argv, argv + argc, "--method", value))
     {
         method = value;
-        if (method != "POST" && method != "GET" && method != "PUT" && method != "DELETE" && method != "HEAD")
+        if (method != "POST" && method != "GET" && method != "PUT" && method != "DELETE" && method != "HEAD" && method != "PATCH" && method != "OPTIONS")
         {
-            usage(EXIT_FAILURE, "Invalid '--method' value. Allowed: POST, GET, PUT, DELETE, HEAD.");
+            usage(EXIT_FAILURE, "Invalid '--method' value. Allowed: POST, GET, PUT, DELETE, HEAD, PATCH, OPTIONS.");
         }
     }
 

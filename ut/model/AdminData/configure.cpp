@@ -451,6 +451,32 @@ TEST_F(Configure_test, LoadProvisionFail)
     EXPECT_TRUE(Configure_test::adata_.clearServerProvisions());
 }
 
+// The traffic server serves seven methods; a provision for anything else (or in
+// another case) is a bad schema. Same set for the foreign 'outState' method.
+TEST_F(Configure_test, LoadProvisionRequestMethods)
+{
+    for (const char *method : {"POST", "GET", "PUT", "DELETE", "HEAD", "PATCH", "OPTIONS"}) {
+        SCOPED_TRACE(method);
+        nlohmann::json provision = {{"requestMethod", method}, {"requestUri", "/app/v1/x"}, {"responseCode", 200}};
+        EXPECT_EQ(Configure_test::adata_.loadServerProvision(provision, common_resources_), h2agent::model::AdminServerProvisionData::Success);
+        EXPECT_TRUE(Configure_test::adata_.getServerProvisionData().find("initial", method, "/app/v1/x") != nullptr);
+
+        provision["transform"] = nlohmann::json::array({{{"from", {{"source", "literal"}, {"value", "next"}}}, {"to", {{"target", "outState"}, {"method", method}}}}});
+        EXPECT_EQ(Configure_test::adata_.loadServerProvision(provision, common_resources_), h2agent::model::AdminServerProvisionData::Success);
+        EXPECT_TRUE(Configure_test::adata_.clearServerProvisions());
+    }
+    for (const char *method : {"TRACE", "CONNECT", "FOO", "patch", "options", ""}) {
+        SCOPED_TRACE(method);
+        nlohmann::json provision = {{"requestMethod", method}, {"requestUri", "/app/v1/x"}, {"responseCode", 200}};
+        EXPECT_EQ(Configure_test::adata_.loadServerProvision(provision, common_resources_), h2agent::model::AdminServerProvisionData::BadSchema);
+
+        provision["requestMethod"] = "GET";
+        provision["transform"] = nlohmann::json::array({{{"from", {{"source", "literal"}, {"value", "next"}}}, {"to", {{"target", "outState"}, {"method", method}}}}});
+        EXPECT_EQ(Configure_test::adata_.loadServerProvision(provision, common_resources_), h2agent::model::AdminServerProvisionData::BadSchema);
+    }
+    EXPECT_FALSE(Configure_test::adata_.clearServerProvisions());
+}
+
 TEST_F(Configure_test, FindProvisionRegex)
 {
     // Bad content only happens for RegexMatching:

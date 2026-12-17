@@ -118,6 +118,39 @@ ASSERT_TRUE(provision != nullptr);
 EXPECT_EQ(provision->getOutState(), "done");
 }
 
+// The traffic client sends the seven methods of the traffic server; anything else
+// (or another case) is a bad schema.
+TEST_F(ClientTransform_test, LoadProvisionRequestMethods)
+{
+    const std::vector<std::string> valid = {"POST", "GET", "PUT", "DELETE", "HEAD", "PATCH", "OPTIONS"};
+    for (const auto &method : valid) {
+        SCOPED_TRACE(method);
+        client_provision_json_ = ClientProvision_POST;
+        client_provision_json_["requestMethod"] = method;
+        auto provision = provisionAndTransform();
+        ASSERT_TRUE(provision != nullptr);
+        EXPECT_EQ(provision->getRequestMethod(), method);
+        EXPECT_EQ(request_method_, method);
+    }
+    const std::vector<std::string> invalid = {"TRACE", "CONNECT", "FOO", "patch", "options", ""};
+    for (const auto &method : invalid) {
+        SCOPED_TRACE(method);
+        client_provision_json_ = ClientProvision_POST;
+        client_provision_json_["requestMethod"] = method;
+        EXPECT_EQ(adata_.loadClientProvision(client_provision_json_, common_resources_), h2agent::model::AdminClientProvisionData::BadSchema);
+    }
+}
+
+TEST_F(ClientTransform_test, TransformRequestMethodToPatch)
+{
+    client_provision_json_["transform"] = R"([{"from": {"source": "literal", "value": "PATCH"}, "to": {"target": "requestMethod"}}])"_json;
+    auto provision = provisionAndTransform();
+    ASSERT_TRUE(provision != nullptr);
+    EXPECT_EQ(provision->getRequestMethod(), "POST");
+    EXPECT_EQ(request_method_, "PATCH");
+    EXPECT_EQ(request_body_, "{\"foo\":\"bar\"}");
+}
+
 // ==================== TRANSFORM: NO TRANSFORMATIONS ====================
 
 TEST_F(ClientTransform_test, TransformNoTransformations)

@@ -32,7 +32,7 @@ But also, you could optionally specify a foreign method in the transformation ta
 This means, that a virtual event will be created for a `GET` request and will be initialized with the state `the-next-state-for-GET`.
 So this acts like a `GET` is received and its state evolves following a foreign provision configuration. With this mechanism, it is possible to simulate things like a database where an element was removed.
 
-The `outState` target accepts an optional `method` (`POST`, `GET`, `PUT`, `DELETE` or `HEAD`) and, with it, an optional `uri` (defaults to the current one): virtual server data will be created if needed, so that we can modify the flow for other methods (and URIs) different than the one which is managing the current provision. The `uri` **admits variables substitution**. Check the target in the [documentation](https://github.com/testillano/h2agent/blob/master/docs/api/README.md#transformation-pipeline).
+The `outState` target accepts an optional `method` (`POST`, `GET`, `PUT`, `DELETE`, `HEAD`, `PATCH` or `OPTIONS`) and, with it, an optional `uri` (defaults to the current one): virtual server data will be created if needed, so that we can modify the flow for other methods (and URIs) different than the one which is managing the current provision. The `uri` **admits variables substitution**. Check the target in the [documentation](https://github.com/testillano/h2agent/blob/master/docs/api/README.md#transformation-pipeline).
 
 ## Exercise
 

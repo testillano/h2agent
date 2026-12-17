@@ -195,7 +195,7 @@ inline nlohmann::json targetKind(const std::string &name) {
         {"vault", kind("target", "vault", {{"key", dotless()}, {"path", nodePath()}}, {"key"})},
         // server outState: optional foreign method/uri ('uri' requires 'method'):
         {   "outState", [] {
-                nlohmann::json k = kind("target", "outState", {{"method", enumOf({"POST", "GET", "PUT", "DELETE", "HEAD"})}, {"uri", text()}});
+                nlohmann::json k = kind("target", "outState", {{"method", enumOf({"POST", "GET", "PUT", "DELETE", "HEAD", "PATCH", "OPTIONS"})}, {"uri", text()}});
                 k["dependencies"] = {{"uri", {"method"}}};
                 return k;
             }()
@@ -495,7 +495,7 @@ const nlohmann::json server_provision = grammar::withServerGrammar(R"(
     },
     "requestMethod": {
       "type": "string",
-        "enum": ["POST", "GET", "PUT", "DELETE", "HEAD" ]
+        "enum": ["POST", "GET", "PUT", "DELETE", "HEAD", "PATCH", "OPTIONS" ]
     },
     "requestUri": {
       "type": "string"
@@ -623,7 +623,7 @@ const nlohmann::json client_provision = grammar::withClientGrammar(R"(
     },
     "requestMethod": {
       "type": "string",
-        "enum": ["POST", "GET", "PUT", "DELETE", "HEAD" ]
+        "enum": ["POST", "GET", "PUT", "DELETE", "HEAD", "PATCH", "OPTIONS" ]
     },
     "requestUri": {
       "type": "string"

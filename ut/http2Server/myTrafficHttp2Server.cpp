@@ -42,6 +42,23 @@ protected:
     }
 };
 
+// Methods served (and the 'allow' header of a 405): the seven, in that order
+TEST_F(MyTrafficHttp2ServerUnitTest, Methods) {
+    EXPECT_EQ(http2::MyTrafficHttp2Server::methods(),
+              std::vector<std::string>({"POST", "GET", "PUT", "DELETE", "HEAD", "PATCH", "OPTIONS"}));
+    for (const auto &method : http2::MyTrafficHttp2Server::methods()) {
+        EXPECT_TRUE(http2::MyTrafficHttp2Server::isMethod(method)) << method;
+    }
+}
+
+// Other methods, another case or no method: not served (405)
+TEST_F(MyTrafficHttp2ServerUnitTest, MethodsNotServed) {
+    const std::vector<std::string> methods = {"TRACE", "CONNECT", "FOO", "patch", "Options", "", " GET"};
+    for (const auto &method : methods) {
+        EXPECT_FALSE(http2::MyTrafficHttp2Server::isMethod(method)) << "'" << method << "'";
+    }
+}
+
 // Test dataConfigurationAsJsonString with default values
 TEST_F(MyTrafficHttp2ServerUnitTest, DataConfigurationDefault) {
     EXPECT_EQ(server_->dataConfigurationAsJsonString(),

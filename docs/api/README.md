@@ -587,9 +587,11 @@ Optional identifier of the provision (a non empty text). It is informative: it i
 
 #### requestMethod
 
-Expected request method (*POST*, *GET*, *PUT*, *DELETE*, *HEAD*).
+Expected request method (*POST*, *GET*, *PUT*, *DELETE*, *HEAD*, *PATCH*, *OPTIONS*).
 
 The modern `HTTP` specification (RFC 9110) states that all general-purpose `HTTP` servers must implement at least the `GET` and `HEAD` methods. The implementation of `HEAD` must be equivalent to `GET` for the same resource, with the sole and crucial difference that the `HEAD` response must never contain a message body (entity). However, the "mock server" mode of this application allows simulating `HEAD` responses that are incorrect or do not follow the specification. In fact, by default, the `HEAD` response corresponding to a `GET` provision configured is not automatically implemented; instead, the user must actively do this when setting up the mock.
+
+`PATCH` ([RFC 5789](https://www.rfc-editor.org/rfc/rfc5789), a partial update of a resource) and `OPTIONS` ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110#name-options), the communication options of a resource or of the server) get no automatic semantics either: the provision decides the response code, headers and body, as for any other method. A `PATCH` body is just the request body: to apply it as a JSON merge patch (RFC 7386) to a stored document, use the [`mergePatch`](#filter-mergepatch) filter (e.g. over a vault entry). Any other method (`TRACE`, `CONNECT`, ...) is answered with `405 Method Not Allowed`, the `allow` header listing the seven supported ones.
 
 #### requestUri
 
@@ -986,7 +988,7 @@ The **source** of information is classified after parsing the following possible
 
 - `{"source": "serverEvent", <event fields>}`: access server context indexed by request *method* (`requestMethod`), *URI* (`requestUri`), events *number* (`eventNumber`) and events number *path* (`eventPath`), where event fields are:
 
-  - *requestMethod*: any supported method (*POST*, *GET*, *PUT*, *DELETE*, *HEAD*). Mandatory.
+  - *requestMethod*: any supported method (*POST*, *GET*, *PUT*, *DELETE*, *HEAD*, *PATCH*, *OPTIONS*). Mandatory.
   - *requestUri*: event *URI* selected. Mandatory.
   - *eventNumber*: position selected (*1..N*; *-1 for last*) within events list, as a json integer (or a text holding a variable, e.g. `"@{n}"`). Mandatory unless `recvseq` is provided.
   - *eventPath*: `json` document path within selection. Optional.
@@ -1081,7 +1083,7 @@ The **source** of information is classified after parsing the following possible
 - `{"source": "clientEvent", <event fields>}`: access client context indexed by client endpoint identifier (`clientEndpointId`), request *method* (`requestMethod`), *URI* (`requestUri`), events *number* (`eventNumber`) and events number *path* (`eventPath`), where event fields are:
 
   - *clientEndpointId*: client endpoint identifier. Mandatory.
-  - *requestMethod*: any supported method (*POST*, *GET*, *PUT*, *DELETE*, *HEAD*). Mandatory.
+  - *requestMethod*: any supported method (*POST*, *GET*, *PUT*, *DELETE*, *HEAD*, *PATCH*, *OPTIONS*). Mandatory.
   - *requestUri*: event *URI* selected. Mandatory.
   - *eventNumber*: position selected (*1..N*; *-1 for last*) within events list, as a json integer (or a text holding a variable). Mandatory unless `sendseq` is provided.
   - *eventPath*: `json` document path within selection. Optional.
@@ -1199,7 +1201,7 @@ The **target** of information is classified after parsing the following possible
 
 - `{"target": "outState"}` *[string (or number as string)]*: next processing state. This overrides the default provisioned one.
 
-- `{"target": "outState", "method": "POST|GET|PUT|DELETE|HEAD"[, "uri": "<uri>"]}` *[string (or number as string)]*: next processing state for specific method (virtual server data will be created if needed: this way we could modify the flow for other methods different than the one which is managing the current provision). This target **admits variables substitution** in the `uri` part.
+- `{"target": "outState", "method": "POST|GET|PUT|DELETE|HEAD|PATCH|OPTIONS"[, "uri": "<uri>"]}` *[string (or number as string)]*: next processing state for specific method (virtual server data will be created if needed: this way we could modify the flow for other methods different than the one which is managing the current provision). This target **admits variables substitution** in the `uri` part.
 
   You could, for example, simulate a database where a *DELETE* for an specific entry could infer through its provision an *out-state* for a foreign method like *GET*, so when getting that *URI* you could obtain a *404* (assumed this provision for the new *working-state* = *in-state* = *out-state* = "id-deleted"). By default, the same `uri` is used from the current event to the foreign method, but it could also be provided optionally giving more flexibility to generate virtual events with specific states.
 
@@ -1213,7 +1215,7 @@ The **target** of information is classified after parsing the following possible
 
 - `{"target": "serverEvent", <event fields>}`: this target is always used in conjunction with the `eraser` source acting as an alternative purge method to the purge `outState`. The main difference is that states-driven purge method acts over processed events key (`method` and `uri` for the provision in which the purge state is planned), so not all the test scenarios may be covered with that constraint if they need to remove events registered for different transactions. In this case, event addressing is defined by request *method* (`requestMethod`), *URI* (`requestUri`), and events *number* (`eventNumber`): events number *path* (`eventPath`) is not accepted, as this operation just remove specific events or whole history, like REST API for server-data deletion:
 
-  - *requestMethod*: any supported method (*POST*, *GET*, *PUT*, *DELETE*, *HEAD*). Mandatory.
+  - *requestMethod*: any supported method (*POST*, *GET*, *PUT*, *DELETE*, *HEAD*, *PATCH*, *OPTIONS*). Mandatory.
   - *requestUri*: event *URI* selected. Mandatory.
   - *eventNumber*: position selected (*1..N*; *-1 for last*) within events list. Optional: if not provided, all the history may be purged.
   - *recvseq*: receive sequence identifier for stable event addressing. Optional: when provided, `eventNumber` is ignored and the specific event matching this sequence is removed.
@@ -1225,7 +1227,7 @@ The **target** of information is classified after parsing the following possible
 - `{"target": "clientEvent", <event fields>}`: analogous to the `serverEvent` purge target above, but for client events. Event addressing is defined by client endpoint identifier (`clientEndpointId`), request *method* (`requestMethod`), *URI* (`requestUri`), and events *number* (`eventNumber`):
 
   - *clientEndpointId*: client endpoint identifier. Mandatory.
-  - *requestMethod*: any supported method (*POST*, *GET*, *PUT*, *DELETE*, *HEAD*). Mandatory.
+  - *requestMethod*: any supported method (*POST*, *GET*, *PUT*, *DELETE*, *HEAD*, *PATCH*, *OPTIONS*). Mandatory.
   - *requestUri*: event *URI* selected. Mandatory.
   - *eventNumber*: position selected (*1..N*; *-1 for last*) within events list. Optional: if not provided, all the history may be purged.
   - *sendseq*: send sequence identifier for stable event addressing. Optional: when provided, `eventNumber` is ignored and the specific event matching this sequence is removed.
@@ -2688,7 +2690,7 @@ New **targets**:
 - `{"target": "requestDelayMs"}` *[unsigned integer]*: simulated delay before sending the request: although you can configure a fixed value for this property on provision document, this transformation target overrides it.
 - `{"target": "requestTimeoutMs"}` *[unsigned integer]*: timeout to wait for the response: although you can configure a fixed value for this property on provision document, this transformation target overrides it.
 - `{"target": "requestUri"}` *[string]*: overrides the request URI to be sent. This is useful in combination with `sequence` source to build dynamic URIs (e.g., `/api/v1/resource/@{myId}`).
-- `{"target": "requestMethod"}` *[string]*: overrides the HTTP method to be sent (e.g., `POST`, `GET`, `PUT`, `DELETE`, `HEAD`).
+- `{"target": "requestMethod"}` *[string]*: overrides the HTTP method to be sent (e.g., `POST`, `GET`, `PUT`, `DELETE`, `HEAD`, `PATCH`, `OPTIONS`).
 - `{"target": "break"}`: this target is activated with a **true** source (see [boolean criterion](#boolean-criterion)) (for example `{"source": "literal", "value": "1"}`) and interrupts the transformation list. It is used on response context to discard further transformations when, for example, response status code is not valid to continue processing the test scenario. Normally, we should "dirty" the `outState` (for example, setting an unprovisioned "road closed" state, in order to stop the flow) and then break the transformation list (this also dodges a probable purge state configured in next stages, keeping internal data for further analysis). Note that placing `break` as the **last** item in a transformation list is illogical — there are no further items to interrupt. A warning is logged at provision time when this is detected. To mark the step as failed (and end the chain), use `fail` instead.
 - `{"target": "fail"[, "reason": "<reason>"]}`: as in server provisions (see [transformation pipeline](#transformation-pipeline)): on a true value the list is left and the event state is `__core:failed:<inState>:<reason>`, with the value as `detail`. It is the first failure of the event, before the built-in checks.
 

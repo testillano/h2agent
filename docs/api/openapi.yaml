@@ -724,7 +724,7 @@ paths:
           description: HTTP method filter (must be provided with requestUri)
           schema:
             type: string
-            enum: [POST, GET, PUT, DELETE, HEAD]
+            enum: [POST, GET, PUT, DELETE, HEAD, PATCH, OPTIONS]
         - name: requestUri
           in: query
           description: Request URI filter (URL-encoded if contains query params)
@@ -774,7 +774,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [POST, GET, PUT, DELETE, HEAD]
+            enum: [POST, GET, PUT, DELETE, HEAD, PATCH, OPTIONS]
         - name: requestUri
           in: query
           schema:
@@ -813,7 +813,7 @@ paths:
           required: true
           schema:
             type: string
-            enum: [POST, GET, PUT, DELETE, HEAD]
+            enum: [POST, GET, PUT, DELETE, HEAD, PATCH, OPTIONS]
         - name: requestUri
           in: query
           description: Event key uri (exclusive with uriRegex, one of them mandatory)
@@ -1243,7 +1243,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [POST, GET, PUT, DELETE, HEAD]
+            enum: [POST, GET, PUT, DELETE, HEAD, PATCH, OPTIONS]
         - name: requestUri
           in: query
           description: Request URI (URL-encoded if contains query params)
@@ -1298,7 +1298,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [POST, GET, PUT, DELETE, HEAD]
+            enum: [POST, GET, PUT, DELETE, HEAD, PATCH, OPTIONS]
         - name: requestUri
           in: query
           schema:
@@ -2757,7 +2757,7 @@ components:
           description: "Output state for FSM (default: 'initial'). Use 'purge' to clean event history. No ':' (the reserved states level separator)."
         requestMethod:
           type: string
-          enum: [POST, GET, PUT, DELETE, HEAD]
+          enum: [POST, GET, PUT, DELETE, HEAD, PATCH, OPTIONS]
         requestUri:
           type: string
           description: URI to match (empty string = default/fallback provision)
@@ -4091,7 +4091,7 @@ components:
           description: Client endpoint identifier to use
         requestMethod:
           type: string
-          enum: [POST, GET, PUT, DELETE, HEAD]
+          enum: [POST, GET, PUT, DELETE, HEAD, PATCH, OPTIONS]
         requestUri:
           type: string
           description: Request URI template (typically completed by transformations)

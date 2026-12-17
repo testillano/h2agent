@@ -162,7 +162,7 @@ void usage(int rc, const std::string &errorMessage = "")
 
        << "[-m|--method <value>]\n"
        << "  Request method. Defaults to 'GET'. After optional parsing, should be one of:\n"
-       << "  POST|GET|PUT|DELETE|HEAD.\n\n"
+       << "  POST|GET|PUT|DELETE|HEAD|PATCH|OPTIONS.\n\n"
 
        << "-u|--uri <value>\n"
        << " URI to access.\n\n"

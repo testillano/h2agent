@@ -132,6 +132,12 @@ public:
     */
     void enableMyMetrics(ert::metrics::Metrics *metrics, const std::string &source = "", const ert::metrics::bucket_boundaries_t &responseDelaySecondsHistogramBucketBoundaries = {});
 
+    /** Methods served by the traffic server, also the 'allow' header of a 405 (POST, GET, PUT, DELETE, HEAD, PATCH, OPTIONS). */
+    static const std::vector<std::string> &methods();
+
+    /** Whether the traffic server serves this method (case sensitive, as HTTP methods). */
+    static bool isMethod(const std::string &method);
+
     bool checkMethodIsAllowed(
         const nghttp2::asio_http2::server::request& req,
         std::vector<std::string>& allowedMethods);

@@ -334,7 +334,7 @@ curl --http2-prior-knowledge -XPOST localhost:8074/admin/v2/server-matching \
   <p class="small">A default provision handles unmatched requests, or acts as a simplified provision that ignores the URI received.</p>
   <div class="cols c2">
     <div style="font-size:.65em">
-      <p><span class="label">requestMethod</span> <b>GET</b>, PUT, POST, DELETE, HEAD</p>
+      <p><span class="label">requestMethod</span> <b>GET</b>, PUT, POST, DELETE, HEAD, PATCH, OPTIONS</p>
       <p><span class="label">requestUri</span> empty string or <b>missing</b> field</p>
     </div>
     <pre class="fragment fade-left"><code class="language-json" data-trim>
