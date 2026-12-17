@@ -490,6 +490,53 @@ TEST_F(Configure_test, FindProvisionRegex)
     EXPECT_TRUE(Configure_test::adata_.clearServerProvisions());
 }
 
+// RegexMatching: insertion order and first match, with the literal prefix prefilter
+// giving the same provision as trying every regex.
+TEST_F(Configure_test, FindProvisionRegexOrderAndPrefilter)
+{
+    EXPECT_EQ(Configure_test::adata_.loadServerMatching(MatchingConfiguration_RegexMatching__Success), h2agent::model::AdminServerMatchingData::Success);
+    const std::vector<std::string> uris = {
+        "/app/v1/foo/bar/1", "(?:/app/v1/foo/(.*)/1)(?:\\?.*)?", "/app/v1/foo/[0-9]+", "(?=/app/v1/baz.*$)(?=.*[?&]x=1(?:&|$)).*", ".*"
+    };
+    for (const auto &uri : uris) {
+        const nlohmann::json provision = {{"requestMethod", "GET"}, {"requestUri", uri}, {"responseCode", 200}};
+        EXPECT_EQ(Configure_test::adata_.loadServerProvision(provision, common_resources_), h2agent::model::AdminServerProvisionData::Success);
+    }
+    const auto &data = Configure_test::adata_.getServerProvisionData();
+    const auto expectUri = [&data](const std::string &uri, const std::string &expected) {
+        SCOPED_TRACE(uri);
+        auto provision = data.findRegexMatching("initial", "GET", uri);
+        ASSERT_TRUE(provision != nullptr);
+        EXPECT_EQ(provision->getRequestUri(), expected);
+    };
+    expectUri("/app/v1/foo/bar/1", "/app/v1/foo/bar/1");           // the first of three candidates
+    expectUri("/app/v1/foo/xx/1", "(?:/app/v1/foo/(.*)/1)(?:\\?.*)?");
+    expectUri("/app/v1/foo/22", "/app/v1/foo/[0-9]+");
+    expectUri("/app/v1/baz?x=1", "(?=/app/v1/baz.*$)(?=.*[?&]x=1(?:&|$)).*");
+    expectUri("/app/v1/baz?x=2", ".*");                           // lookahead fails: catch-all
+    expectUri("/other", ".*");
+    EXPECT_TRUE(data.findRegexMatching("initial", "POST", "/app/v1/foo/bar/1") == nullptr);
+    EXPECT_TRUE(data.findRegexMatching("other", "GET", "/app/v1/foo/bar/1") == nullptr);
+
+    // Literal prefixes, computed at load:
+    EXPECT_EQ(data.find("initial", "GET", "(?:/app/v1/foo/(.*)/1)(?:\\?.*)?")->getLiteralPrefix(), "initial#GET#/app/v1/foo/");
+    EXPECT_EQ(data.find("initial", "GET", ".*")->getLiteralPrefix(), "initial#GET#");
+
+    // A provision loaded again keeps its position (the catch-all stays last):
+    const nlohmann::json first = {{"requestMethod", "GET"}, {"requestUri", "/app/v1/foo/bar/1"}, {"responseCode", 201}};
+    EXPECT_EQ(Configure_test::adata_.loadServerProvision(first, common_resources_), h2agent::model::AdminServerProvisionData::Success);
+    auto provision = data.findRegexMatching("initial", "GET", "/app/v1/foo/bar/1");
+    ASSERT_TRUE(provision != nullptr);
+    EXPECT_EQ(provision->getResponseCode(), 201u);
+    expectUri("/other", ".*");
+    const auto ordered = nlohmann::json::parse(data.asJsonString(true /* ordered */));
+    ASSERT_EQ(ordered.size(), uris.size());
+    for (std::size_t i = 0; i < uris.size(); ++i) EXPECT_EQ(ordered[i]["requestUri"], uris[i]);
+
+    EXPECT_TRUE(Configure_test::adata_.clearServerProvisions());
+    EXPECT_TRUE(data.findRegexMatching("initial", "GET", "/other") == nullptr);
+}
+
 TEST_F(Configure_test, FindProvision)
 {
     // Bad content only happens for RegexMatching:

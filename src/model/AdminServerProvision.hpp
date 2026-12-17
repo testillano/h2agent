@@ -87,6 +87,7 @@ class AdminServerProvision
 
     admin_server_provision_key_t key_{}; // calculated in every load()
     std::regex regex_{}; // precompile key as possible regex for RegexMatching algorithm
+    std::string literal_prefix_{}; // necessary prefix of every key the regex matches (RegexMatching prefilter)
 
     // Cached information:
     std::string in_state_{};
@@ -306,6 +307,17 @@ public:
      */
     const std::regex &getRegex() const {
         return regex_;
+    }
+
+    /**
+     * Literal prefix of the precompiled regex: every key it matches starts with it,
+     * so a key not starting with it cannot match (the regex is skipped). Empty when
+     * nothing is known (or without RegexMatching): no prefilter.
+     *
+     * @return literal prefix
+     */
+    const std::string &getLiteralPrefix() const {
+        return literal_prefix_;
     }
 
     /** Provisioned out state

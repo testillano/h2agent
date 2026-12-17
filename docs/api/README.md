@@ -432,6 +432,8 @@ If the `URI` "*/ctrl/v2/id-555112244/ts-1615562841*" is received, the second one
 
 Note: in case of large provisions, this algorithm could be not recommended (sequential iteration through provision keys is slower that map search performed in *full matching* procedures).
 
+Each regular expression costs microseconds to evaluate (`std::regex`), even when it fails, so the cost of a request would grow with the position of its provision. To keep it nearly flat, the literal prefix of every provision key (`<inState>#<method>#<uri pattern>`) is computed once, at provisioning time, and a reception key not starting with it skips that regular expression: it cannot match, as the whole key must match. For example, the prefix of `(?:/api/v1/accounts/id-666014(.*)/settings)(?:\?.*)?` is `initial#GET#/api/v1/accounts/id-666014`, and a positive lookahead at the start contributes its own prefix (as in the query parameters patterns `(?=/app/v1/items.*$)(?=.*[?&]id=1(?:&|$)).*`). This is internal: the order, the first match and the result are the same. Patterns starting with a literal part get the most of it; one starting with a class, an alternation or a quantified group (e.g. `.*` or `[a-z]+...`) is just evaluated as always.
+
 
 ## Server provisions
 

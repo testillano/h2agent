@@ -62,6 +62,7 @@ SOFTWARE.
 #include <functions.hpp>
 #include <FailureStates.hpp>
 #include <JsonDump.hpp>
+#include <RegexPrefix.hpp>
 
 
 
@@ -416,6 +417,8 @@ bool AdminServerProvision::load(const nlohmann::json &j, bool regexMatchingConfi
         try {
             LOGDEBUG(ert::tracing::Logger::debug(ert::tracing::Logger::asString("Assigning regex: %s", key_.c_str()), ERT_FILE_LOCATION));
             regex_.assign(key_, std::regex::optimize);
+            literal_prefix_ = h2agent::model::regexLiteralPrefix(key_);
+            LOGDEBUG(ert::tracing::Logger::debug(ert::tracing::Logger::asString("Regex literal prefix: '%s'", literal_prefix_.c_str()), ERT_FILE_LOCATION));
         }
         catch (std::regex_error &e) {
             ert::tracing::Logger::error(e.what(), ERT_FILE_LOCATION);

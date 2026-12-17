@@ -142,12 +142,14 @@ public:
 
 private:
 
-    std::vector<admin_server_provision_key_t> ordered_keys_{}; // this is used to keep the insertion order which shall be used in RegexMatching algorithm
+    // Provisions in insertion order, as RegexMatching tries them. They are kept here
+    // (not only their keys) so the lookup loop needs no map access per provision tried.
+    std::vector<std::shared_ptr<AdminServerProvision>> ordered_provisions_{};
     h2agent::jsonschema::JsonSchema server_provision_schema_{};
 
     LoadResult loadSingle(const nlohmann::json &j, bool regexMatchingConfigured, const common_resources_t &cr);
 
-    mutable mutex_t rw_mutex_{}; // specific mutex (apart from Map's one) to protect own ordered_keys_ version of keys.
+    mutable mutex_t rw_mutex_{}; // specific mutex (apart from Map's one) to protect ordered_provisions_.
 };
 
 }

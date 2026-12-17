@@ -33,6 +33,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE  OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 */
 
+#include <algorithm>
+#include <cassert>
 #include <string>
 #include <regex>
 
@@ -60,9 +62,7 @@ std::string AdminServerProvisionData::asJsonString(bool ordered, bool getUnused)
 
     read_guard_t guard(rw_mutex_);
     if (ordered) {
-        bool aux;
-        for (auto it = ordered_keys_.begin(); it != ordered_keys_.end(); it++) {
-            auto element =  get(*it, aux);
+        for (const auto &element : ordered_provisions_) {
             if (getUnused && element->employed()) continue;
             result.push_back(element->getJson());
         };
@@ -99,12 +99,8 @@ AdminServerProvisionData::LoadResult AdminServerProvisionData::loadSingle(const 
         // list, we don't need to drop provisions when swaping the matching mode on the fly:
         write_guard_t guard(rw_mutex_);
 
-        if (!exists(key)) {
-            ordered_keys_.push_back(key);
-        }
-
-        // Set common resources BEFORE adding to map, so traffic threads
-        // never see a provision with null resource pointers:
+        // Set common resources BEFORE adding to map and ordered list, so traffic
+        // threads never see a provision with null resource pointers:
         provision->setAdminData(cr.AdminDataPtr);
         provision->setConfiguration(cr.ConfigurationPtr);
         provision->setVault(cr.VaultPtr);
@@ -112,6 +108,13 @@ AdminServerProvisionData::LoadResult AdminServerProvisionData::loadSingle(const 
         provision->setSocketManager(cr.SocketManagerPtr);
         provision->setMockServerData(cr.MockServerDataPtr);
         provision->setMockClientData(cr.MockClientDataPtr);
+
+        // A provision already loaded keeps its position (replaced in place):
+        auto same = std::find_if(ordered_provisions_.begin(), ordered_provisions_.end(), [&key](const std::shared_ptr<AdminServerProvision> &p) {
+            return p->getKey() == key;
+        });
+        if (same != ordered_provisions_.end()) *same = provision;
+        else ordered_provisions_.push_back(provision);
 
         add(key, provision);
 
@@ -140,7 +143,7 @@ AdminServerProvisionData::LoadResult AdminServerProvisionData::load(const nlohma
 bool AdminServerProvisionData::clear()
 {
     write_guard_t guard(rw_mutex_);
-    ordered_keys_.clear();
+    ordered_provisions_.clear();
     return Map::clear();
 }
 
@@ -157,13 +160,20 @@ std::shared_ptr<AdminServerProvision> AdminServerProvisionData::findRegexMatchin
     admin_server_provision_key_t key{};
     h2agent::model::calculateStringKey(key, inState, method, uri);
 
+    // Insertion order, first match. A key not starting with the regex literal prefix
+    // cannot match: the (costly) regex engine is skipped (see RegexPrefix.hpp).
     read_guard_t guard(rw_mutex_);
-    bool aux{};
-    for (auto it = ordered_keys_.begin(); it != ordered_keys_.end(); it++) {
-        auto provision = get(*it, aux);
-        if (std::regex_match(key, provision->getRegex()))
+    for (const auto &provision : ordered_provisions_) {
+        const std::string &prefix = provision->getLiteralPrefix();
+        if (key.compare(0, prefix.size(), prefix) != 0) {
+            // Debug builds check the prefilter never hides a match (no cost with NDEBUG):
+            assert(!std::regex_match(key, provision->getRegex()) && "regex literal prefix hides a match");
+            continue;
+        }
+        if (std::regex_match(key, provision->getRegex())) {
             return provision;
-    };
+        }
+    }
 
     return nullptr;
 }
